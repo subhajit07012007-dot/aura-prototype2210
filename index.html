@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AURA — DCRM Classifier</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            text-align: center;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #2c3e50;
+        }
+        #preview {
+            margin-top: 20px;
+            max-width: 400px;
+            border: 2px solid #2c3e50;
+            padding: 5px;
+        }
+        #result {
+            margin-top: 20px;
+            font-size: 1.5em;
+            color: #e74c3c;
+        }
+        input[type="file"] {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>AURA — DCRM Classifier</h1>
+<p>Upload a waveform image to detect Healthy or Faulty circuit breaker.</p>
+
+<input type="file" id="imageUpload" accept="image/*" />
+<br>
+<img id="preview" src="" alt="Waveform Preview">
+<div id="result"></div>
+
+<!-- TensorFlow.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+
+<script>
+    let model;
+    const MODEL_PATH = './model_export/model.json';
+
+    // Load TensorFlow.js model
+    async function loadModel() {
+        model = await tf.loadLayersModel(MODEL_PATH);
+        console.log("Model loaded!");
+    }
+    loadModel();
+
+    const imgEl = document.getElementById('preview');
+    const resultEl = document.getElementById('result');
+
+    // Handle image upload
+    document.getElementById('imageUpload').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = () => {
+            imgEl.src = reader.result;
+            classifyImage();
+        }
+        reader.readAsDataURL(file);
+    });
+
+    // Classify uploaded image
+    async function classifyImage() {
+        if (!model) {
+            resultEl.innerHTML = "Model not loaded yet, please wait...";
+            return;
+        }
+
+        // Preprocess image
+        let tensor = tf.browser.fromPixels(imgEl)
+                    .resizeNearestNeighbor([224,224])
+                    .toFloat()
+                    .expandDims();
+
+        // Predict
+        let prediction = model.predict(tensor);
+        let data = await prediction.data();
+        const labels = ['Healthy','Faulty'];
+        let best = Array.from(data).map((p,i)=>({label: labels[i], score: p}))
+                             .sort((a,b)=>b.score-a.score)[0];
+
+        // Show result
+        resultEl.innerHTML = `<b>Prediction:</b> ${best.label} (<i>${(best.score*100).toFixed(2)}%</i>)`;
+    }
+</script>
+
+</body>
+</html>
